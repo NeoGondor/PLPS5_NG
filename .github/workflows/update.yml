@@ -33,6 +33,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Pillow re-encodes each author's avatar into a JPEG data URI for icons.json.
+      # Without it the script still builds payloads.json, just without icons.
+      - name: Install Pillow
+        run: python -m pip install --quiet Pillow
+
       # config.json decides which script runs: "upstream" downloads the released version (git tag)
       # from the original repository, "local" uses this repository's own copy. The upstream
       # repository itself always uses its own copy. Only the script is downloaded; it runs here.
@@ -74,9 +79,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add payloads.json
+          git add payloads.json icons.json 2>/dev/null
           if git diff --cached --quiet; then
-            echo "No changes to payloads.json"
+            echo "No changes to payloads.json / icons.json"
             exit 0
           fi
           git commit -m "chore: update payloads.json"

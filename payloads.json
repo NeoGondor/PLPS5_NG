@@ -1,5 +1,6 @@
 {
   "name": "NeoGondor PS5 Payloads",
+  "icons_url": "icons.json",
   "payloads": [
     {
       "id": "notmaj0r-prosperomgr",
@@ -11,6 +12,7 @@
       "description": "All-In-One manager for your PS5!",
       "version": "1.2.1",
       "category": "Utilities & Tools",
+      "icon_key": "e90da76cba0a07a773ba2cbc38333d9e4c8a3f3242f676877688e32533090e19",
       "last_update": "2026-11-15",
       "checksum": "f9240e53ac5f035b36fb6eca2845dd49827eddfb133d1bbb2810b1a025db9c5b"
     },
@@ -24,6 +26,7 @@
       "description": "Official updates for your PS5 and PS4 games, from any browser. PatchDL runs on the PS5, finds the newest update for every installed game, downloads it with parallel connections and resume, and installs it on the console. Web UI for phone, laptop and TV, plus a home-screen tile. Runs on firmware 1.00 to 13.60.",
       "version": "0.3.17",
       "category": "Games",
+      "icon_key": "26ed6cfaf0b9bcb148cac266ea26860ff4c4d69e0f936718fbdfe3e3397306e1",
       "last_update": "2026-12-15",
       "checksum": "d231fe2efc0564de7ecc75c0da55c7354ae609b78f862ae1c4d875606b103106"
     },
@@ -37,6 +40,7 @@
       "description": "Game Library Manager v0.3.9 – PS5 payload that finds, moves, extracts and fixes games for ShadowMount Plus, with a phone-friendly web UI",
       "version": "0.5.0",
       "category": "Games",
+      "icon_key": "c1c6197c3bba221b305957ccac303d1e80bcb55c6634f2163700f3b49da74e3c",
       "last_update": "2026-10-13",
       "checksum": "79343fc3074124b45ba165f7800a72ae2710ccb13d10f5493fd9f68a7db20d8e"
     },
@@ -50,6 +54,7 @@
       "description": "Enable Welcome Hub [10.00-13.60] on jailbroken PS5 [.elf]",
       "version": "2.0.3",
       "category": "System & Jailbreak",
+      "icon_key": "3ee4ccf2467d1e3af07077fcd04871ae04fe0e613861de8fac394d8306643401",
       "last_update": "2026-12-15",
       "checksum": "97120eb0268d72562a0ee33b3a59cb4d9b92199b77667223d8111f9f83d30ed6"
     }

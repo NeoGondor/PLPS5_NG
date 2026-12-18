@@ -24,13 +24,18 @@ only lists the .zip, so the page can offer its files.
 Payloads follow the custom order saved in repos/order.json by the management
 page; anything not listed there goes last, in file name order.
 
-No external dependencies (standard library only).
+Icons: each payload also gets the upstream author's GitHub avatar. If Pillow is
+installed, the avatar is shrunk/re-encoded to a JPEG data URI small enough for the
+Payload Manager, stored in icons.json (keyed by the data URI's SHA-256) and linked
+from the catalog via "icons_url"; each entry carries an "icon_key". Without Pillow
+(the core stays standard-library only) the catalog is still built, just without icons.
 
 Adapted from rfarkv/ps5-personal-payloads-catalog.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -43,11 +48,17 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 # CATALOG_ROOT lets the Action run a copy of this script fetched from the upstream repository.
 ROOT = Path(os.environ.get("CATALOG_ROOT") or Path(__file__).resolve().parent.parent)
 REPOS_DIR = ROOT / "repos"
 ORDER_FILE = REPOS_DIR / "order.json"
 OUTPUT_FILE = ROOT / "payloads.json"
+ICONS_FILE = ROOT / "icons.json"
 CATALOG_NAME = "NeoGondor PS5 Payloads"
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
@@ -56,6 +67,10 @@ EXTENSIONS = (".elf", ".bin")
 HOST_TAG = "extracted-payloads"
 MAX_ZIP_BYTES = 100 * 1024 * 1024
 DEFAULT_CATEGORY = "Utilities & Tools"
+# The Payload Manager embeds icon data URIs in icons.json; the whole data URI must stay
+# under 12288 bytes. JPEGs re-encode small (a 460px avatar -> a few KB), so target that.
+MAX_ICON_BYTES = 12000
+MAX_DIM = 128
 # Official catalog categories (https://itsplk.github.io/ps5-payloads-mirror/payloads_v2.json).
 # owner/repo (lowercase) -> category; anything not listed falls back to DEFAULT_CATEGORY.
 CATEGORIES = {
@@ -158,6 +173,44 @@ def download(url: str) -> bytes:
     return data
 
 
+def avatar_data_uri(owner: str) -> str:
+    """The author's GitHub avatar as a data URI small enough for the Payload Manager, else ''."""
+    if Image is None:
+        return ""
+    url = f"https://avatars.githubusercontent.com/{urllib.parse.quote(owner)}"
+    try:
+        raw = download(url)
+    except Exception as e:
+        print(f"::warning::{owner}: could not download the avatar ({e})")
+        return ""
+    img = Image.open(io.BytesIO(raw))
+    img = img.convert("RGBA").copy()
+    img.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
+    best, quality = None, 92
+    while quality >= 50:
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=quality)
+        blob = buf.getvalue()
+        if len(blob) <= MAX_ICON_BYTES:
+            best = blob
+            break
+        quality -= 8
+    if best is None:
+        print(f"::warning::{owner}: avatar too large to shrink; no icon")
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(best).decode("ascii")
+
+
+def load_previous_icons() -> dict[str, str]:
+    """SHA-256 -> data URI map of the published icons.json (a fallback source)."""
+    try:
+        data = json.loads(ICONS_FILE.read_text(encoding="utf-8"))
+        icons = data.get("icons")
+        return icons if isinstance(icons, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
 class Host:
     """The release of this GitHub repository that serves files extracted from .zip assets.
 
@@ -231,6 +284,7 @@ class Host:
 
 
 HOST: Host | None = None
+ICONS: dict[str, str] = {}   # icon_key -> data URI, filled by build_entries this run
 
 
 def zip_files(owner: str, repo: str, key: str, tag: str, zasset: dict) -> tuple[zipfile.ZipFile, dict]:
@@ -396,6 +450,10 @@ def build_entries(owner: str, repo: str, selectors: list[str], previous: dict[st
             "version": version,
             "category": category,
         }
+        icon = avatar_data_uri(full_owner)
+        if icon:
+            entry["icon_key"] = hashlib.sha256(icon.encode("ascii")).hexdigest()
+            ICONS[entry["icon_key"]] = icon
         if last_update:
             entry["last_update"] = last_update
         # SHA-256 of the file, which GitHub only computes for assets uploaded since mid-2025.
@@ -487,7 +545,24 @@ def main() -> int:
     payloads.sort(key=lambda x: (x[0], x[1]))
     HOST.finish({entry["url"] for _, _, entry in payloads}, tracked)
 
-    catalog = {"name": CATALOG_NAME, "payloads": [entry for _, _, entry in payloads]}
+    # Keep only the data URIs a payload still references: the ones downloaded this run, plus any
+    # an unchanged entry reused from the previous payloads.json. This keeps icons.json small and
+    # makes sure the app always resolves every entry's icon_key.
+    previous_icons = load_previous_icons()
+    wanted = set(ICONS)
+    for entry in payloads:
+        key = entry[2].get("icon_key")
+        if key:
+            wanted.add(key)
+    icons = {k: ICONS.get(k) or previous_icons[k] for k in sorted(wanted)
+             if k in ICONS or k in previous_icons}
+    has_icons = bool(icons)
+
+    catalog = {"name": CATALOG_NAME}
+    if has_icons:
+        catalog["icons_url"] = "icons.json"
+    catalog["payloads"] = [entry for _, _, entry in payloads]
+
     new_text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
     old_text = OUTPUT_FILE.read_text(encoding="utf-8") if OUTPUT_FILE.exists() else ""
 
@@ -496,6 +571,15 @@ def main() -> int:
         print(f"payloads.json updated ({len(payloads)} payload(s))")
     else:
         print("payloads.json unchanged")
+
+    if has_icons:
+        icons_text = json.dumps({"icons": icons}, indent=2, ensure_ascii=False) + "\n"
+        old_icons = ICONS_FILE.read_text(encoding="utf-8") if ICONS_FILE.exists() else ""
+        if icons_text != old_icons:
+            ICONS_FILE.write_text(icons_text, encoding="utf-8")
+            print(f"icons.json updated ({len(icons)} icon(s))")
+        else:
+            print("icons.json unchanged")
     return 0
 
 
