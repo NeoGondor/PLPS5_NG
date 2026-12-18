@@ -35,10 +35,8 @@ repos/*.txt  ──►  GitHub Action (cada 6 h / al push)  ──►  payloads.
 3. Añade la URL del catálogo:
 
    ```
-   https://<TU-USUARIO>.github.io/<NOMBRE-DEL-REPO>/payloads.json
+   https://NeoGondor.github.io/PLPS5_NG/payloads.json
    ```
-
-   Ejemplo: `https://NeoGondor.github.io/ps5-payloads/payloads.json`
 
 ## Añadir / quitar payloads
 
