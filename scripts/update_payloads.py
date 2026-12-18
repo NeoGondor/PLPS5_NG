@@ -59,9 +59,10 @@ DEFAULT_CATEGORY = "Utilities & Tools"
 # Official catalog categories (https://itsplk.github.io/ps5-payloads-mirror/payloads_v2.json).
 # owner/repo (lowercase) -> category; anything not listed falls back to DEFAULT_CATEGORY.
 CATEGORIES = {
-    "gezine/bd-jb5": "System & Jailbreak",
-    "juma-sayeh/ps5-game-compressor": "Games",
-    "itsplk/ps5-webkit-autoloader": "Loaders",
+    "notmaj0r/prosperomgr": "Utilities & Tools",
+    "knutwurst/ps5-patchdl": "Games",
+    "leedsy90/game-library-manager-ps5": "Games",
+    "hsgod/welcomehub": "System & Jailbreak",
 }
 
 REPO_RE = re.compile(

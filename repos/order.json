@@ -1,7 +1,8 @@
 {
   "order": [
-    { "repo": "Gezine/BD-JB5", "added": "2026-12-17T00:00:00Z" },
-    { "repo": "juma-sayeh/PS5-Game-Compressor", "added": "2026-12-17T00:00:00Z" },
-    { "repo": "itsPLK/ps5-webkit-autoloader", "added": "2026-12-17T00:00:00Z" }
+    { "repo": "notmaj0r/ProsperoMgr", "added": "2026-12-18T00:00:00Z" },
+    { "repo": "knutwurst/ps5-patchdl", "added": "2026-12-18T00:00:00Z" },
+    { "repo": "leedsy90/game-library-manager-ps5", "added": "2026-12-18T00:00:00Z" },
+    { "repo": "HSgod/WelcomeHub", "added": "2026-12-18T00:00:00Z" }
   ]
 }
