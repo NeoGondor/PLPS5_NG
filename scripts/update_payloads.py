@@ -24,11 +24,12 @@ only lists the .zip, so the page can offer its files.
 Payloads follow the custom order saved in repos/order.json by the management
 page; anything not listed there goes last, in file name order.
 
-Icons: each payload also gets the upstream author's GitHub avatar. If Pillow is
-installed, the avatar is shrunk/re-encoded to a JPEG data URI small enough for the
-Payload Manager, stored in icons.json (keyed by the data URI's SHA-256) and linked
-from the catalog via "icons_url"; each entry carries an "icon_key". Without Pillow
-(the core stays standard-library only) the catalog is still built, just without icons.
+Icons: each payload that lists a logo in ICONS_SOURCE gets the app's own icon,
+downloaded from its repo. If Pillow is installed, the image is shrunk/re-encoded
+to a JPEG data URI small enough for the Payload Manager, stored in icons.json
+(keyed by the data URI's SHA-256) and linked from the catalog via "icons_url";
+each entry carries an "icon_key". Without Pillow (the core stays standard-library
+only) the catalog is still built, just without icons.
 
 Adapted from rfarkv/ps5-personal-payloads-catalog.
 """
@@ -67,9 +68,10 @@ EXTENSIONS = (".elf", ".bin")
 HOST_TAG = "extracted-payloads"
 MAX_ZIP_BYTES = 100 * 1024 * 1024
 DEFAULT_CATEGORY = "Utilities & Tools"
-# The Payload Manager embeds icon data URIs in icons.json; the whole data URI must stay
-# under 12288 bytes. JPEGs re-encode small (a 460px avatar -> a few KB), so target that.
-MAX_ICON_BYTES = 12000
+# The Payload Manager embeds each icon as a base64 data URI; the whole URI (the
+# "data:image/...;" prefix plus the base64) must stay under 12288 bytes. Base64
+# inflates the blob by ~33%, so the JPEG is capped at 9000 bytes -> a ~12 KB URI.
+MAX_ICON_BYTES = 9000
 MAX_DIM = 128
 # Official catalog categories (https://itsplk.github.io/ps5-payloads-mirror/payloads_v2.json).
 # owner/repo (lowercase) -> category; anything not listed falls back to DEFAULT_CATEGORY.
@@ -78,6 +80,13 @@ CATEGORIES = {
     "knutwurst/ps5-patchdl": "Games",
     "leedsy90/game-library-manager-ps5": "Games",
     "hsgod/welcomehub": "System & Jailbreak",
+}
+# The app's own logo, pulled from its repo. owner/repo (lowercase) -> path in that repo.
+# A payload not listed here (WelcomeHub has none in its repo) simply gets no icon.
+ICONS_SOURCE = {
+    "notmaj0r/prosperomgr": "ProsperoMgr.png",
+    "knutwurst/ps5-patchdl": "assets/icon0.png",
+    "leedsy90/game-library-manager-ps5": "source/tile/icon0.png",
 }
 
 REPO_RE = re.compile(
@@ -173,30 +182,36 @@ def download(url: str) -> bytes:
     return data
 
 
-def avatar_data_uri(owner: str) -> str:
-    """The author's GitHub avatar as a data URI small enough for the Payload Manager, else ''."""
+def app_icon_data_uri(key: str, owner: str, repo: str, branch: str) -> str:
+    """The app's own logo from its repo, as a JPEG data URI small enough for the
+    Payload Manager; '' when the payload has no listed icon or it can't be fetched."""
+    path = ICONS_SOURCE.get(key)
+    if path is None:
+        return ""
     if Image is None:
         return ""
-    url = f"https://avatars.githubusercontent.com/{urllib.parse.quote(owner)}"
+    url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{path}"
     try:
         raw = download(url)
     except Exception as e:
-        print(f"::warning::{owner}: could not download the avatar ({e})")
+        print(f"::warning::{key}: could not download {path} ({e})")
         return ""
-    img = Image.open(io.BytesIO(raw))
-    img = img.convert("RGBA").copy()
+    img = Image.open(io.BytesIO(raw)).convert("RGBA").copy()
     img.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
-    best, quality = None, 92
+    # Flatten onto white so any transparency (rounded corners) doesn't turn black in the JPEG.
+    bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
+    bg.alpha_composite(img)
+    best, quality = None, 90
     while quality >= 50:
         buf = io.BytesIO()
-        img.convert("RGB").save(buf, format="JPEG", quality=quality)
+        bg.convert("RGB").save(buf, format="JPEG", quality=quality)
         blob = buf.getvalue()
         if len(blob) <= MAX_ICON_BYTES:
             best = blob
             break
         quality -= 8
     if best is None:
-        print(f"::warning::{owner}: avatar too large to shrink; no icon")
+        print(f"::warning::{key}: {path} too large to shrink; no icon")
         return ""
     return "data:image/jpeg;base64," + base64.b64encode(best).decode("ascii")
 
@@ -335,6 +350,7 @@ def build_entries(owner: str, repo: str, selectors: list[str], previous: dict[st
 
     tag_version = re.sub(r"^[vV](?=\d)", "", tag) or tag
     full_owner, full_repo = info["full_name"].split("/", 1)
+    default_branch = info.get("default_branch") or "main"
     base_id = f"{full_owner}-{full_repo}".lower()
     key = f"{owner}/{repo}".lower()
     category = CATEGORIES.get(key, DEFAULT_CATEGORY)
@@ -450,7 +466,7 @@ def build_entries(owner: str, repo: str, selectors: list[str], previous: dict[st
             "version": version,
             "category": category,
         }
-        icon = avatar_data_uri(full_owner)
+        icon = app_icon_data_uri(key, full_owner, full_repo, default_branch)
         if icon:
             entry["icon_key"] = hashlib.sha256(icon.encode("ascii")).hexdigest()
             ICONS[entry["icon_key"]] = icon
