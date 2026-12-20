@@ -80,6 +80,7 @@ CATEGORIES = {
     "knutwurst/ps5-patchdl": "Games",
     "leedsy90/game-library-manager-ps5": "Games",
     "hsgod/welcomehub": "System & Jailbreak",
+    "0xz3n0x/bluev": "Utilities & Tools",
 }
 # The app's own logo, pulled from its repo. owner/repo (lowercase) -> path in that repo.
 # A payload not listed here (WelcomeHub has none in its repo) simply gets no icon.
@@ -87,6 +88,7 @@ ICONS_SOURCE = {
     "notmaj0r/prosperomgr": "ProsperoMgr.png",
     "knutwurst/ps5-patchdl": "assets/icon0.png",
     "leedsy90/game-library-manager-ps5": "source/tile/icon0.png",
+    "0xz3n0x/bluev": "assets/icon0.png",
 }
 
 REPO_RE = re.compile(
